@@ -99,6 +99,7 @@
     extraGroups = [
       "networkmanager"
       "wheel"
+      "dialout"
     ];
     shell = pkgs.zsh;
   };
@@ -135,6 +136,8 @@
     enable = true;
     powerOnBoot = false;
   };
+
+  hardware.rasdaemon.enable = true;
 
   services.blueman.enable = true;
 
