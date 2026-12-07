@@ -17,6 +17,7 @@
   libxext,
   libice,
   libsm,
+  writeShellScript,
 }:
 
 let
@@ -33,6 +34,28 @@ let
     libice
     libsm
   ];
+
+  # The launcher copies its bundled net472 assemblies (NitroxPatcher.dll) into
+  # Subnautica_Data/Managed with File.Copy, which preserves the source file
+  # mode and mtime. Files shipped from the Nix store are read-only (0444), so
+  # that first copy lands in the game directory as 0444 too and the *next*
+  # launch dies with System.UnauthorizedAccessException when it tries to
+  # overwrite it. Run the launcher from a writable copy instead.
+  launcher = writeShellScript "nitrox-launcher" ''
+    set -eu
+
+    payload="$NITROX_PAYLOAD"
+    data="''${NITROX_DATA_DIR:-''${XDG_DATA_HOME:-''${HOME}/.local/share}/nitrox}"
+
+    if [ ! -f "$data/.payload" ] || [ "$(cat "$data/.payload")" != "$payload" ]; then
+      mkdir -p "$data"
+      cp -rf "$payload"/. "$data"/
+      chmod -R u+w "$data"
+      printf '%s' "$payload" > "$data/.payload"
+    fi
+
+    exec "$NITROX_DOTNET" "$data/Nitrox.Launcher.dll" "$@"
+  '';
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "nitrox";
@@ -73,8 +96,9 @@ stdenv.mkDerivation (finalAttrs: {
     chmod +x "$out/lib/nitrox/Nitrox.Launcher" \
       "$out/lib/nitrox/Nitrox.Server.Subnautica"
 
-    makeWrapper "${dotnet-runtime_9}/bin/dotnet" "$out/bin/nitrox" \
-      --add-flags "$out/lib/nitrox/Nitrox.Launcher.dll" \
+    makeWrapper "${launcher}" "$out/bin/nitrox" \
+      --set NITROX_PAYLOAD "$out/lib/nitrox" \
+      --set NITROX_DOTNET "${dotnet-runtime_9}/bin/dotnet" \
       --set DOTNET_ROOT "${dotnet-runtime_9}/share/dotnet" \
       --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath runtimeLibs}"
 
