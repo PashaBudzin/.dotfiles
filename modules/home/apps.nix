@@ -12,6 +12,7 @@
     tdf
     nautilus
     t3code
+    nitrox
   ];
 
   xdg.mimeApps = {

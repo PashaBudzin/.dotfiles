@@ -67,14 +67,24 @@
 
       system = systemSettings.system;
 
-      pkgs = import nixpkgs { inherit system; };
+      overlay = import ./modules/overlays/default.nix;
+
+      pkgs = import nixpkgs {
+        inherit system;
+        overlays = [ overlay ];
+      };
     in
     {
+      packages.${system} = {
+        nitrox = pkgs.nitrox;
+      };
+
       nixosConfigurations = {
         lenovo = nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs systemSettings userSettings; };
           inherit system;
           modules = [
+            { nixpkgs.overlays = [ overlay ]; }
             ./hosts/lenovo/default.nix
             home-manager.nixosModules.home-manager
           ];
@@ -100,6 +110,7 @@
         generic-linux = home-manager.lib.homeManagerConfiguration {
           pkgs = import nixpkgs {
             system = "x86_64-linux";
+            overlays = [ (import ./modules/overlays/default.nix) ];
           };
 
           extraSpecialArgs = {
